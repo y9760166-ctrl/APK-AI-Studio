@@ -363,9 +363,46 @@ class App:
         except HTTPError as e: self.write("שגיאת API: " + str(e.code) + " " + e.read().decode("utf-8","replace")[:1500])
         except Exception as e: self.write("שגיאה ביצירת הפרויקט: " + str(e))
     def build(self):
-        folder = self.project or filedialog.askdirectory(title="בחר תיקיית פרויקט Android")
+        folder = self.project or filedialog.askdirectory(title="בחר תיקיית פרויקט Android או תיקיית האב שלה")
         if not folder: return
-        self.project = Path(folder)
+        selected = Path(folder)
+        def has_gradle_root(p):
+            return any((p / n).is_file() for n in ("settings.gradle", "settings.gradle.kts", "settings.gradle.dcl")) and any((p / n).is_file() for n in ("build.gradle", "build.gradle.kts", "build.gradle.dcl"))
+        if has_gradle_root(selected):
+            project_root = selected
+        else:
+            # Users sometimes select the output parent folder instead of the generated project.
+            candidates = []
+            try:
+                for p in selected.glob("*"):
+                    if p.is_dir() and has_gradle_root(p):
+                        candidates.append(p)
+                if not candidates:
+                    for p in selected.glob("*/*"):
+                        if p.is_dir() and has_gradle_root(p):
+                            candidates.append(p)
+            except OSError:
+                pass
+            if candidates:
+                project_root = max(candidates, key=lambda p: p.stat().st_mtime)
+                self.write("נבחרה אוטומטית תיקיית הפרויקט: " + str(project_root))
+            elif (selected / "app" / "build.gradle").is_file() or (selected / "app" / "build.gradle.kts").is_file():
+                # Repair missing root Gradle configuration when the Android app module exists.
+                (selected / "settings.gradle").write_text(
+                    "pluginManagement {\\n    repositories { google(); mavenCentral(); gradlePluginPortal() }\\n}\\n"
+                    "dependencyResolutionManagement {\\n    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)\\n    repositories { google(); mavenCentral() }\\n}\\n"
+                    "rootProject.name = 'GeneratedAndroidApp'\\ninclude ':app'\\n", encoding="utf-8")
+                (selected / "build.gradle").write_text(
+                    "plugins { id 'com.android.application' version '8.7.3' apply false }\\n", encoding="utf-8")
+                project_root = selected
+                self.write("נוצרו קובצי Gradle ראשיים שחסרו בפרויקט.")
+            else:
+                messagebox.showerror(APP_NAME,
+                    "לא נמצאה תיקיית פרויקט Android תקינה בתוך התיקייה שנבחרה.\\n"
+                    "ודא שיצרת אפליקציה באמצעות 'צור אפליקציה עם AI' לפני בניית APK.")
+                self.write("לא נמצאו settings.gradle ו-build.gradle בתיקייה שנבחרה או בתיקיות שמתחתיה.")
+                return
+        self.project = project_root
         threading.Thread(target=self._build, daemon=True).start()
     def _build(self):
         try:
