@@ -6,7 +6,11 @@ from datetime import datetime
 from PIL import Image, ImageTk
 
 APP_NAME = "APK AI Studio"
-TOOLCHAIN = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "APK AI Studio" / "toolchain"
+TOOLCHAIN = Path(r"C:\APK-Tools")
+DEFAULT_JDK = Path(r"C:\APK-Tools\jdk-17.0.21.1+2")
+DEFAULT_SDK = Path(r"C:\APK-Tools\Android\Sdk")
+DEFAULT_GRADLE = Path(r"C:\APK-Tools\gradle-8.9")
+CONFIG_FILE = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "APK AI Studio" / "paths.json"
 JDK_URL = "https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jdk/hotspot/normal/eclipse"
 CMDLINE_URL = "https://dl.google.com/android/repository/commandlinetools-win-13114758_latest.zip"
 GRADLE_URL = "https://services.gradle.org/distributions/gradle-8.9-bin.zip"
@@ -37,6 +41,13 @@ class App:
         self.project=None
         self.key=tk.StringVar()
         self.folder=tk.StringVar(value=str(Path.home()/"APK_AI_Projects"))
+        saved = {}
+        try:
+            if CONFIG_FILE.exists(): saved = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        except Exception: saved = {}
+        self.java_path_var = tk.StringVar(value=saved.get("java", str(DEFAULT_JDK)))
+        self.sdk_path_var = tk.StringVar(value=saved.get("sdk", str(DEFAULT_SDK)))
+        self.gradle_path_var = tk.StringVar(value=saved.get("gradle", str(DEFAULT_GRADLE)))
         self.status=tk.StringVar(value="מוכן להתחלה! בואו ליצור את האפליקציה הראשונה שלך.")
         style=ttk.Style()
         style.theme_use("clam")
@@ -146,16 +157,36 @@ class App:
         self.prompt.insert("1.0","בנה אפליקציה לניהול משימות בעברית: הוספה, עריכה, מחיקה, סימון כהושלם וחיפוש.")
         self.prompt.tag_add("rtl","1.0","end")
     def open_settings(self):
-        win=tk.Toplevel(self.root); win.title("הגדרות"); win.geometry("620x300"); win.configure(bg="#0b2344")
+        win=tk.Toplevel(self.root); win.title("הגדרות"); win.geometry("820x470"); win.configure(bg="#0b2344")
         win.transient(self.root)
-        tk.Label(win,text="מפתח OpenAI",bg="#0b2344",fg="white",font=("Arial",13,"bold")).pack(anchor="e",padx=20,pady=(20,5))
-        ent=tk.Entry(win,textvariable=self.key,show="•",justify="right",bg="#061a35",fg="white",insertbackground="white",relief="flat")
-        ent.pack(fill="x",padx=20,ipady=9)
-        tk.Label(win,text="תיקיית שמירת הפרויקטים",bg="#0b2344",fg="white",font=("Arial",12,"bold")).pack(anchor="e",padx=20,pady=(18,5))
+        tk.Label(win,text="הגדרות APK AI Studio",bg="#0b2344",fg="#79dfff",font=("Arial",16,"bold")).pack(anchor="e",padx=20,pady=(16,10))
+        tk.Label(win,text="מפתח OpenAI",bg="#0b2344",fg="white",font=("Arial",12,"bold")).pack(anchor="e",padx=20,pady=(4,4))
+        tk.Entry(win,textvariable=self.key,show="•",justify="right",bg="#061a35",fg="white",insertbackground="white",relief="flat").pack(fill="x",padx=20,ipady=8)
+        tk.Label(win,text="נתיבי כלי הבנייה המקומיים (ניתן לשנות)",bg="#0b2344",fg="#21d4bd",font=("Arial",12,"bold")).pack(anchor="e",padx=20,pady=(16,8))
+        def path_row(label, variable):
+            row=tk.Frame(win,bg="#0b2344"); row.pack(fill="x",padx=20,pady=4)
+            tk.Label(row,text=label,width=16,anchor="e",bg="#0b2344",fg="white").pack(side="right",padx=(8,0))
+            tk.Entry(row,textvariable=variable,justify="left",bg="#061a35",fg="white",insertbackground="white",relief="flat").pack(side="right",fill="x",expand=True,ipady=6)
+            def browse():
+                chosen=filedialog.askdirectory(parent=win,title="בחר תיקייה: "+label)
+                if chosen: variable.set(chosen)
+            tk.Button(row,text="עיון",command=browse,bg="#174a7c",fg="white",relief="flat",padx=12).pack(side="left",padx=(8,0))
+        path_row("תיקיית JDK 17",self.java_path_var)
+        path_row("תיקיית Android SDK",self.sdk_path_var)
+        path_row("תיקיית Gradle 8.9",self.gradle_path_var)
+        tk.Label(win,text="תיקיית שמירת הפרויקטים",bg="#0b2344",fg="white",font=("Arial",11,"bold")).pack(anchor="e",padx=20,pady=(14,4))
         row=tk.Frame(win,bg="#0b2344"); row.pack(fill="x",padx=20)
-        tk.Entry(row,textvariable=self.folder,justify="right").pack(side="right",fill="x",expand=True,ipady=7)
-        tk.Button(row,text="עיון",command=self.choose).pack(side="left",padx=8)
-        tk.Button(win,text="סגור",command=win.destroy,bg="#0878e8",fg="white",relief="flat").pack(pady=20)
+        tk.Entry(row,textvariable=self.folder,justify="right",bg="#061a35",fg="white",insertbackground="white",relief="flat").pack(side="right",fill="x",expand=True,ipady=6)
+        tk.Button(row,text="עיון",command=self.choose,bg="#174a7c",fg="white",relief="flat").pack(side="left",padx=8)
+        def save_and_close():
+            try:
+                CONFIG_FILE.parent.mkdir(parents=True,exist_ok=True)
+                CONFIG_FILE.write_text(json.dumps({"java":self.java_path_var.get().strip(),"sdk":self.sdk_path_var.get().strip(),"gradle":self.gradle_path_var.get().strip()},ensure_ascii=False,indent=2),encoding="utf-8")
+                self.check_toolchain()
+                self.write("הגדרות הנתיבים נשמרו.")
+                win.destroy()
+            except Exception as e: messagebox.showerror("שגיאה בשמירת הגדרות",str(e),parent=win)
+        tk.Button(win,text="שמור הגדרות",command=save_and_close,bg="#0878e8",fg="white",relief="flat",font=("Arial",11,"bold"),padx=20,pady=8).pack(pady=14)
     def show_help(self):
         messagebox.showinfo("עזרה","1. פתח הגדרות והזן מפתח OpenAI.\n2. תאר את האפליקציה בתיבה.\n3. צור אפליקציה עם AI.\n4. התקן כלי בנייה פעם אחת ובנה APK.")
     def choose(self):
@@ -170,13 +201,20 @@ class App:
     def choose(self):
         p = filedialog.askdirectory()
         if p: self.folder.set(p)
+    def sdk_path(self):
+        return Path(self.sdk_path_var.get()).expanduser()
+    def gradle_path(self):
+        return Path(self.gradle_path_var.get()).expanduser() / "bin" / "gradle.bat"
     def check_toolchain(self):
-        ok = self.jdk_path() and (TOOLCHAIN / "gradle-8.9" / "bin" / "gradle.bat").exists() and (TOOLCHAIN / "android-sdk" / "platforms" / "android-35").exists()
-        self.status.set("כלי הבנייה מותקנים ומוכנים." if ok else "כלי הבנייה עדיין לא הותקנו. לחץ על ׳התקנת כלי בניית APK׳.")
+        java=self.jdk_path()
+        ok = bool(java and self.gradle_path().exists() and (self.sdk_path() / "platforms" / "android-35" / "android.jar").exists() and (self.sdk_path() / "build-tools" / "35.0.0" / "aapt.exe").exists())
+        self.status.set("כלי הבנייה המקומיים זוהו ומוכנים." if ok else "חסרים כלי בנייה או שנתיביהם אינם נכונים. בדוק בהגדרות.")
     def jdk_path(self):
-        if not TOOLCHAIN.exists(): return None
-        for p in TOOLCHAIN.glob("jdk-*"):
-            if (p / "bin" / "java.exe").exists(): return p
+        configured=Path(self.java_path_var.get()).expanduser()
+        if (configured / "bin" / "java.exe").exists(): return configured
+        if TOOLCHAIN.exists():
+            for p in TOOLCHAIN.glob("jdk-*"):
+                if (p / "bin" / "java.exe").exists(): return p
         return None
     def download(self, url, dest, label):
         dest = Path(dest); dest.parent.mkdir(parents=True, exist_ok=True)
@@ -242,15 +280,15 @@ class App:
                 czip = td / "cmdline.zip"; self.download(CMDLINE_URL, czip, "Android command-line tools")
                 unpack = td / "cmdline"; safe_extract(czip, unpack)
                 src = unpack / "cmdline-tools"
-                sdk = TOOLCHAIN / "android-sdk"; target = sdk / "cmdline-tools" / "latest"
+                sdk = self.sdk_path(); target = sdk / "cmdline-tools" / "latest"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 if target.exists(): shutil.rmtree(target)
                 shutil.move(str(src), str(target))
                 gzip = td / "gradle.zip"; self.download(GRADLE_URL, gzip, "Gradle 8.9")
                 safe_extract(gzip, TOOLCHAIN)
             java = self.jdk_path()
-            sdkmanager = TOOLCHAIN / "android-sdk" / "cmdline-tools" / "latest" / "bin" / "sdkmanager.bat"
-            sdk = TOOLCHAIN / "android-sdk"
+            sdk = self.sdk_path()
+            sdkmanager = sdk / "cmdline-tools" / "latest" / "bin" / "sdkmanager.bat"
             if not java or not (java / "bin" / "java.exe").exists():
                 raise RuntimeError("לא נמצא java.exe לאחר חילוץ JDK 17.")
             if not sdkmanager.exists():
@@ -306,8 +344,8 @@ class App:
     def _build(self):
         try:
             java = self.jdk_path()
-            gradle = TOOLCHAIN / "gradle-8.9" / "bin" / "gradle.bat"
-            sdk = TOOLCHAIN / "android-sdk"
+            gradle = self.gradle_path()
+            sdk = self.sdk_path()
             if not java or not gradle.exists() or not (sdk / "platforms" / "android-35").exists():
                 self.write("כלי הבנייה אינם מותקנים. לחץ תחילה על ׳התקנת כלי בניית APK׳."); return
             env = os.environ.copy(); env["JAVA_HOME"] = str(java); env["ANDROID_HOME"] = str(sdk); env["ANDROID_SDK_ROOT"] = str(sdk)
