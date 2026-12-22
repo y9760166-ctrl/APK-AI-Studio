@@ -28,101 +28,119 @@ def safe_extract(zip_path, target):
         z.extractall(target)
 
 class App:
-    DESIGN_W, DESIGN_H = 1536, 1024
     def __init__(self, root):
         self.root=root
-        root.overrideredirect(True)
-        root.geometry("1280x850")
-        root.minsize(900,620)
+        root.title("APK AI Studio | בונים אפליקציות Android בעזרת AI")
+        root.geometry("1240x860")
+        root.minsize(980,700)
+        root.configure(bg="#06152c")
         self.project=None
         self.key=tk.StringVar()
         self.folder=tk.StringVar(value=str(Path.home()/"APK_AI_Projects"))
-        self.status=tk.StringVar(value="מוכן להתחלה! בואו ליצור את האפליקציה הראשונה שלך...")
-        self.bg_original=Image.open(self.asset_path("main_screen.png")).convert("RGB")
-        self.DESIGN_W,self.DESIGN_H=self.bg_original.size
-        # Keep the source artwork at its exact pixel dimensions. The viewport scrolls;
-        # the artwork is never stretched, cropped, or resampled.
-        self.bg_photo=ImageTk.PhotoImage(self.bg_original)
-        self.viewport=tk.Frame(root,bg="#06152c")
-        self.viewport.pack(fill="both",expand=True)
-        self.canvas=tk.Canvas(self.viewport,bg="#06152c",highlightthickness=0,bd=0)
-        self.vbar=ttk.Scrollbar(self.viewport,orient="vertical",command=self.canvas.yview)
-        self.hbar=ttk.Scrollbar(self.viewport,orient="horizontal",command=self.canvas.xview)
-        self.canvas.configure(yscrollcommand=self.vbar.set,xscrollcommand=self.hbar.set)
-        self.vbar.pack(side="right",fill="y")
-        self.hbar.pack(side="bottom",fill="x")
-        self.canvas.pack(side="left",fill="both",expand=True)
-        self.surface=tk.Frame(self.canvas,width=self.DESIGN_W,height=self.DESIGN_H,bg="#06152c")
-        self.surface.pack_propagate(False)
-        self.canvas_window=self.canvas.create_window((0,0),window=self.surface,anchor="nw",
-                                                      width=self.DESIGN_W,height=self.DESIGN_H)
-        self.bg_label=tk.Label(self.surface,image=self.bg_photo,bd=0,highlightthickness=0)
-        self.bg_label.place(x=0,y=0,width=self.DESIGN_W,height=self.DESIGN_H)
-        self.canvas.configure(scrollregion=(0,0,self.DESIGN_W,self.DESIGN_H))
-        self.surface.bind("<Configure>",lambda e:self.canvas.configure(scrollregion=(0,0,self.DESIGN_W,self.DESIGN_H)))
-        # Wheel scrolling works even when the pointer is over an entry or button.
+        self.status=tk.StringVar(value="מוכן להתחלה! בואו ליצור את האפליקציה הראשונה שלך.")
+        style=ttk.Style()
+        style.theme_use("clam")
+        style.configure("TScrollbar",background="#174a7c",troughcolor="#071b35",arrowcolor="white")
+        for name,bg in [("Green.TButton","#25b934"),("Blue.TButton","#0878e8"),("Purple.TButton","#7735d8"),("Dark.TButton","#173b66")]:
+            style.configure(name,background=bg,foreground="white",font=("Arial",11,"bold"),padding=(12,9),borderwidth=0)
+            style.map(name,background=[("active",bg)])
+        # Scrollable page: the window keeps normal Windows controls and never relies on a screenshot.
+        shell=tk.Frame(root,bg="#06152c"); shell.pack(fill="both",expand=True)
+        self.canvas=tk.Canvas(shell,bg="#06152c",highlightthickness=0,bd=0)
+        scroll=ttk.Scrollbar(shell,orient="vertical",command=self.canvas.yview)
+        self.canvas.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right",fill="y"); self.canvas.pack(side="left",fill="both",expand=True)
+        self.page=tk.Frame(self.canvas,bg="#06152c")
+        self.page_window=self.canvas.create_window((0,0),window=self.page,anchor="nw")
+        self.page.bind("<Configure>",lambda e:self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self.canvas.bind("<Configure>",lambda e:self.canvas.itemconfigure(self.page_window,width=e.width))
         self.root.bind_all("<MouseWheel>",self._wheel_scroll)
-        self.root.bind_all("<Shift-MouseWheel>",self._wheel_horizontal)
-        self.root.bind_all("<Button-4>",lambda e:self.canvas.yview_scroll(-3,"units"))
-        self.root.bind_all("<Button-5>",lambda e:self.canvas.yview_scroll(3,"units"))
-        # Drag the faux title bar in the supplied image to move the frameless window.
-        self._drag_data=(0,0)
-        self.bg_label.bind("<ButtonPress-1>",self._drag_start)
-        self.bg_label.bind("<B1-Motion>",self._drag_move)
-        # Controls positioned in exact source-image pixel coordinates.
-        self._overlay_button(1312,5,68,44,"—",self._minimize,"#071a35")
-        self._overlay_button(1400,5,68,44,"□",self._toggle_maximize,"#071a35")
-        self._overlay_button(1478,5,50,44,"×",root.destroy,"#071a35")
-        self.prompt=tk.Text(self.surface,wrap="word",font=("Arial",13),bg="#061a35",fg="#f2f7ff",
-                            insertbackground="white",relief="flat",bd=0,padx=12,pady=8)
+        # Brand header with a hand-drawn Android/code mark; crisp at every window size.
+        hero=tk.Canvas(self.page,height=190,bg="#071d3e",highlightthickness=1,highlightbackground="#0878e8")
+        hero.pack(fill="x",padx=14,pady=(14,10))
+        self._draw_brand(hero)
+        hero.bind("<Configure>",lambda e:self._draw_brand(hero))
+        body=tk.Frame(self.page,bg="#06152c"); body.pack(fill="both",expand=True,padx=14,pady=(0,12))
+        nav=tk.Frame(body,bg="#081d3b",width=205,highlightthickness=1,highlightbackground="#1559a2")
+        nav.pack(side="left",fill="y",padx=(0,12)); nav.pack_propagate(False)
+        tk.Label(nav,text="תפריט ראשי",bg="#081d3b",fg="#79dfff",font=("Arial",14,"bold")).pack(pady=(18,14))
+        for label,mark,color,cmd in [
+            ("בית","⌂","#20a9ff",lambda:self.canvas.yview_moveto(0)),
+            ("התקנת כלי בנייה","🤖","#bd82ff",self.install_toolchain),
+            ("הגדרות","⚙","#ffd02e",self.open_settings),
+            ("עזרה","ⓘ","#43d86b",self.show_help),
+            ("יציאה","↪","#ff5968",root.destroy)]:
+            tk.Button(nav,text=f"{mark}   {label}",command=cmd,anchor="e",bg="#102c52",fg=color,
+                activebackground="#174779",activeforeground="white",relief="flat",bd=0,
+                font=("Arial",12,"bold"),padx=12,pady=15,cursor="hand2").pack(fill="x",padx=9,pady=5)
+        content=tk.Frame(body,bg="#06152c"); content.pack(side="right",fill="both",expand=True)
+        card=tk.Frame(content,bg="#0b2c59",highlightthickness=1,highlightbackground="#147de0"); card.pack(fill="x",pady=(0,12))
+        tk.Label(card,text="💬  תאר את האפליקציה שלך",bg="#0b2c59",fg="white",font=("Arial",19,"bold"),anchor="e").pack(fill="x",padx=18,pady=(15,5))
+        tk.Label(card,text="כתוב בעברית מה האפליקציה צריכה לעשות:",bg="#0b2c59",fg="#d8e9ff",anchor="e").pack(fill="x",padx=18,pady=(0,8))
+        self.prompt=tk.Text(card,height=5,wrap="word",font=("Arial",12),bg="#061a35",fg="#f5f8ff",
+            insertbackground="white",relief="flat",padx=12,pady=10,highlightthickness=1,highlightbackground="#4b83bd")
+        self.prompt.pack(fill="x",padx=16,pady=(0,12))
+        self.prompt.tag_configure("rtl",justify="right")
         self.prompt.insert("1.0","בנה אפליקציה פשוטה לניהול משימות עם הוספה, סימון כהושלם ומחיקה.")
-        self.prompt.tag_configure("rtl",justify="right"); self.prompt.tag_add("rtl","1.0","end")
-        self.prompt.place(x=289,y=440,width=1204,height=130)
-        self._overlay_button(289,601,202,77,"🗑  נקה",lambda:self.prompt.delete("1.0","end"),"#7735d8")
-        self._overlay_button(512,601,226,77,"▣  דוגמה",self._set_example,"#0878e8")
-        self._overlay_button(758,596,734,87,"✨  צור אפליקציה עם AI   ▶",self.generate,"#21b52e",font=("Arial",18,"bold"))
-        self._overlay_button(21,449,230,68,"🤖  התקנת כלי בנייה",self.install_toolchain,"#081d3b",fg="#c78cff")
-        self._overlay_button(21,558,230,68,"⚙  הגדרות",self.open_settings,"#081d3b",fg="#ffd02e")
-        self._overlay_button(21,662,230,68,"ⓘ  עזרה",self.show_help,"#081d3b",fg="#43d86b")
-        self._overlay_button(21,753,230,68,"↪  יציאה",root.destroy,"#081d3b",fg="#ff5968")
-        self._overlay_button(1221,855,265,56,"בנה APK",self.build,"#0878e8",font=("Arial",11,"bold"))
-        self.status_label=tk.Label(self.surface,textvariable=self.status,bg="#041329",fg="#43df43",
-                                   font=("Arial",11,"bold"),anchor="e",bd=0)
-        self.status_label.place(x=70,y=968,width=1000,height=45)
-        self.log_window=None
-        self.log=tk.Text(self.root,wrap="word",state="disabled",height=10,bg="#061a35",fg="#d9e9ff")
+        self.prompt.tag_add("rtl","1.0","end")
+        actions=tk.Frame(card,bg="#0b2c59"); actions.pack(fill="x",padx=16,pady=(0,14))
+        ttk.Button(actions,text="✨  צור אפליקציה עם AI  ▶",style="Green.TButton",command=self.generate).pack(side="right",fill="x",expand=True,padx=(8,0))
+        ttk.Button(actions,text="▣  דוגמה",style="Blue.TButton",command=self._set_example).pack(side="left",padx=4)
+        ttk.Button(actions,text="🗑  נקה",style="Purple.TButton",command=lambda:self.prompt.delete("1.0","end")).pack(side="left",padx=4)
+        keycard=tk.Frame(content,bg="#0c2445",highlightthickness=1,highlightbackground="#24558b"); keycard.pack(fill="x",pady=(0,12))
+        tk.Label(keycard,text="🔑  מפתח OpenAI",bg="#0c2445",fg="white",font=("Arial",12,"bold"),anchor="e").pack(fill="x",padx=15,pady=(10,5))
+        tk.Label(keycard,text="המפתח נשמר בזיכרון התוכנה כל עוד היא פתוחה.",bg="#0c2445",fg="#a9c2e2",anchor="e").pack(fill="x",padx=15,pady=(0,6))
+        self.key_entry=tk.Entry(keycard,textvariable=self.key,show="•",justify="right",bg="#061a35",fg="white",insertbackground="white",relief="flat")
+        self.key_entry.pack(fill="x",padx=15,pady=(0,12),ipady=8)
+        foldercard=tk.Frame(content,bg="#0c2445",highlightthickness=1,highlightbackground="#24558b"); foldercard.pack(fill="x",pady=(0,12))
+        tk.Label(foldercard,text="📁  תיקיית שמירת הפרויקטים",bg="#0c2445",fg="white",font=("Arial",12,"bold"),anchor="e").pack(fill="x",padx=15,pady=(10,5))
+        fr=tk.Frame(foldercard,bg="#0c2445"); fr.pack(fill="x",padx=15,pady=(0,11))
+        tk.Entry(fr,textvariable=self.folder,justify="right",bg="#061a35",fg="white",insertbackground="white",relief="flat").pack(side="right",fill="x",expand=True,ipady=7,padx=(0,8))
+        ttk.Button(fr,text="עיון",style="Dark.TButton",command=self.choose).pack(side="left")
+        cards=tk.Frame(content,bg="#06152c"); cards.pack(fill="x",pady=(0,12))
+        for title,lines,bg,accent in [
+            ("מה תקבל בסיום?","פרויקט Android מלא\nקובץ APK להתקנה\nקוד מקור לעריכה","#211b59","#9d72ff"),
+            ("כלי בניית APK","התקנה אוטומטית של JDK 17\nAndroid SDK\nGradle 8.9","#073d42","#21d4bd"),
+            ("טיפים חשובים","תיאור ברור בעברית\nפרט מסכים וכפתורים\nאין צורך ב-Android Studio","#123f2b","#45df70")]:
+            q=tk.Frame(cards,bg=bg,highlightthickness=1,highlightbackground=accent); q.pack(side="right",fill="both",expand=True,padx=4)
+            tk.Label(q,text=title,bg=bg,fg="white",font=("Arial",12,"bold")).pack(fill="x",padx=10,pady=(10,6))
+            tk.Label(q,text=lines,bg=bg,fg="#e8f1ff",font=("Arial",10),justify="right",anchor="e").pack(fill="x",padx=10,pady=(0,12))
+        statuscard=tk.Frame(content,bg="#092b43",highlightthickness=1,highlightbackground="#147d8d"); statuscard.pack(fill="x",pady=(0,10))
+        tk.Label(statuscard,text="●  סטטוס מערכת",bg="#092b43",fg="#37e2ad",font=("Arial",11,"bold")).pack(side="right",padx=12,pady=10)
+        tk.Label(statuscard,textvariable=self.status,bg="#092b43",fg="white",anchor="e").pack(side="right",fill="x",expand=True,pady=10)
+        logcard=tk.Frame(content,bg="#0c2445",highlightthickness=1,highlightbackground="#24558b"); logcard.pack(fill="both",expand=True,pady=(0,12))
+        tk.Label(logcard,text="יומן פעילות והודעות",bg="#0c2445",fg="white",font=("Arial",12,"bold"),anchor="e").pack(fill="x",padx=12,pady=(9,5))
+        self.log=tk.Text(logcard,wrap="word",state="disabled",height=7,bg="#061a35",fg="#cfe0f5",relief="flat",padx=9,pady=7,font=("Consolas",9))
+        self.log.pack(fill="both",expand=True,padx=10,pady=(0,10))
+        buildrow=tk.Frame(content,bg="#06152c"); buildrow.pack(fill="x",pady=(0,12))
+        ttk.Button(buildrow,text="🤖  התקנת כלי בניית APK",style="Dark.TButton",command=self.install_toolchain).pack(side="right",padx=4)
+        ttk.Button(buildrow,text="⚙  בניית APK",style="Blue.TButton",command=self.build).pack(side="right",padx=4)
+        tk.Label(self.page,text="APK AI Studio  •  בונים אפליקציות באנדרואיד בעזרת AI",bg="#041329",fg="#9dbde2",font=("Arial",9)).pack(fill="x",padx=14,pady=(0,12))
         self.root.after(200,self.check_toolchain)
-        self.write("ברוך הבא ל־APK AI Studio. תמונת המקור מוצגת בפיקסלים המקוריים; אפשר לגלול בעזרת גלגלת העכבר או פסי הגלילה.")
+        self.write("ברוך הבא ל־APK AI Studio. הממשק החדש אינו תלוי בתמונת רקע חיצונית, והגלילה זמינה לאורך כל הדף.")
 
-    def asset_path(self,name):
-        base=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parent))
-        return base/name
-
-    def _overlay_button(self,x,y,w,h,text,command,bg,fg="white",font=("Arial",12,"bold")):
-        b=tk.Button(self.surface,text=text,command=command,bg=bg,fg=fg,activebackground=bg,
-                    activeforeground="white",relief="flat",bd=0,font=font,cursor="hand2")
-        b.place(x=x,y=y,width=w,height=h)
-        return b
+    def _draw_brand(self,cv):
+        w=max(cv.winfo_width(),600); h=max(cv.winfo_height(),130)
+        cv.delete("all")
+        cv.create_rectangle(0,0,w,h,fill="#071d3e",outline="")
+        cv.create_oval(-100,20,390,h+180,outline="#0878d8",width=4)
+        cv.create_oval(-80,32,360,h+130,outline="#11c8ee",width=2)
+        # Friendly Android mascot and code tile
+        cv.create_oval(54,25,154,125,fill="#8be52d",outline="#b8ff62",width=2)
+        cv.create_line(78,30,63,8,fill="#8be52d",width=7); cv.create_line(130,30,145,8,fill="#8be52d",width=7)
+        cv.create_oval(80,59,94,73,fill="#062b35",outline=""); cv.create_oval(116,59,130,73,fill="#062b35",outline="")
+        cv.create_rectangle(40,85,168,139,fill="#8be52d",outline="")
+        cv.create_rectangle(133,82,226,151,fill="#09294e",outline="#18bde9",width=3)
+        cv.create_text(180,116,text="‹/›",fill="#d8f4ff",font=("Arial",25,"bold"))
+        tx=260
+        cv.create_text(tx,63,text="APK AI Studio",fill="white",font=("Arial",35,"bold"),anchor="w")
+        cv.create_text(tx,111,text="בונים אפליקציות Android בעזרת AI",fill="#ffc928",font=("Arial",18,"bold"),anchor="w")
+        cv.create_text(tx,151,text="תיאור פשוט בעברית   •   קוד מקצועי   •   APK מוכן להתקנה",fill="#e2efff",font=("Arial",11),anchor="w")
 
     def _wheel_scroll(self,event):
         if getattr(event,"delta",0):
-            self.canvas.yview_scroll(int(-event.delta/120) if abs(event.delta)>=120 else (-1 if event.delta>0 else 1),"units")
+            self.canvas.yview_scroll(-1 if event.delta>0 else 1,"units")
         return "break"
-    def _wheel_horizontal(self,event):
-        if getattr(event,"delta",0): self.canvas.xview_scroll(int(-event.delta/120),"units")
-        return "break"
-    def _drag_start(self,event):
-        self._drag_data=(event.x_root-self.root.winfo_x(),event.y_root-self.root.winfo_y())
-    def _drag_move(self,event):
-        self.root.geometry(f"+{event.x_root-self._drag_data[0]}+{event.y_root-self._drag_data[1]}")
-    def _minimize(self):
-        self.root.overrideredirect(False); self.root.iconify()
-        self.root.after(300,lambda:self.root.overrideredirect(True))
-    def _toggle_maximize(self):
-        if getattr(self,"_maximized",False):
-            self.root.geometry("1280x850"); self._maximized=False
-        else:
-            self.root.state("zoomed"); self._maximized=True
     def _set_example(self):
         self.prompt.delete("1.0","end")
         self.prompt.insert("1.0","בנה אפליקציה לניהול משימות בעברית: הוספה, עריכה, מחיקה, סימון כהושלם וחיפוש.")
