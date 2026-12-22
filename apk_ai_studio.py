@@ -92,6 +92,7 @@ class App:
             insertbackground="white",relief="flat",padx=12,pady=10,highlightthickness=1,highlightbackground="#4b83bd")
         self.prompt.pack(fill="x",padx=16,pady=(0,12))
         self.prompt.tag_configure("rtl",justify="right")
+        self._enable_paste(self.prompt)
         self.prompt.insert("1.0","בנה אפליקציה פשוטה לניהול משימות עם הוספה, סימון כהושלם ומחיקה.")
         self.prompt.tag_add("rtl","1.0","end")
         actions=tk.Frame(card,bg="#0b2c59"); actions.pack(fill="x",padx=16,pady=(0,14))
@@ -131,28 +132,51 @@ class App:
         self.root.after(200,self.check_toolchain)
         self.write("ברוך הבא ל־APK AI Studio. הממשק החדש אינו תלוי בתמונת רקע חיצונית, והגלילה זמינה לאורך כל הדף.")
 
-    def _enable_paste(self, entry):
-        # Explicit clipboard support for the masked API-key fields.
-        menu = tk.Menu(entry, tearoff=0)
+    def _enable_paste(self, widget):
+        # Consistent clipboard shortcuts and a right-click menu for Entry and Text.
+        menu = tk.Menu(widget, tearoff=0)
+
         def paste():
             try:
                 value = self.root.clipboard_get()
-                entry.insert(tk.INSERT, value)
+                if isinstance(widget, tk.Text):
+                    try:
+                        widget.delete("sel.first", "sel.last")
+                    except tk.TclError:
+                        pass
+                    widget.insert(tk.INSERT, value)
+                else:
+                    try:
+                        widget.delete(tk.SEL_FIRST, tk.SEL_LAST)
+                    except tk.TclError:
+                        pass
+                    widget.insert(tk.INSERT, value)
             except tk.TclError:
                 self.write("הלוח ריק או שהתוכן אינו זמין להדבקה.")
+
+        def select_all():
+            if isinstance(widget, tk.Text):
+                widget.tag_add("sel", "1.0", "end-1c")
+                widget.mark_set(tk.INSERT, "end-1c")
+            else:
+                widget.select_range(0, tk.END)
+                widget.icursor(tk.END)
+
         menu.add_command(label="הדבק", command=paste)
-        menu.add_command(label="העתק", command=lambda: entry.event_generate("<<Copy>>"))
-        menu.add_command(label="גזור", command=lambda: entry.event_generate("<<Cut>>"))
-        menu.add_command(label="בחר הכול", command=lambda: (entry.select_range(0, tk.END), entry.icursor(tk.END)))
+        menu.add_command(label="העתק", command=lambda: widget.event_generate("<<Copy>>"))
+        menu.add_command(label="גזור", command=lambda: widget.event_generate("<<Cut>>"))
+        menu.add_command(label="בחר הכול", command=select_all)
+
         def show_menu(event):
             try:
                 menu.tk_popup(event.x_root, event.y_root)
             finally:
                 menu.grab_release()
-        entry.bind("<Button-3>", show_menu)
-        entry.bind("<Control-v>", lambda event: (entry.event_generate("<<Paste>>"), "break")[1])
-        entry.bind("<Control-V>", lambda event: (entry.event_generate("<<Paste>>"), "break")[1])
-        entry.bind("<Shift-Insert>", lambda event: (entry.event_generate("<<Paste>>"), "break")[1])
+
+        widget.bind("<Button-3>", show_menu)
+        widget.bind("<Control-v>", lambda event: (widget.event_generate("<<Paste>>"), "break")[1])
+        widget.bind("<Control-V>", lambda event: (widget.event_generate("<<Paste>>"), "break")[1])
+        widget.bind("<Shift-Insert>", lambda event: (widget.event_generate("<<Paste>>"), "break")[1])
 
     def _draw_brand(self,cv):
         w=max(cv.winfo_width(),600); h=max(cv.winfo_height(),130)
@@ -342,6 +366,7 @@ class App:
         threading.Thread(target=self._generate, args=(key, prompt), daemon=True).start()
     def _generate(self, key, prompt):
         try:
+            self.project = None
             self.write("פונה ל-OpenAI ומייצר את קובצי האפליקציה...")
             payload = {"model":"gpt-4.1-mini", "instructions":SYSTEM, "input":prompt, "text":{"format":{"type":"json_object"}}}
             req = urllib.request.Request("https://api.openai.com/v1/responses", data=json.dumps(payload).encode(), headers={"Authorization":"Bearer " + key, "Content-Type":"application/json"}, method="POST")
