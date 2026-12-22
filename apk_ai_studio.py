@@ -217,11 +217,14 @@ class App:
     def install_toolchain(self):
         threading.Thread(target=self._install_toolchain, daemon=True).start()
     def _run_sdkmanager(self, sdkmanager, sdk_root, args, env, timeout, stage):
-        # sdkmanager is a Windows .bat file: launch it explicitly through cmd.exe.
-        command = '""' + str(sdkmanager) + '" --sdk_root="' + str(sdk_root) + '" --verbose ' + " ".join('"' + x + '"' for x in args) + '"'
+        # Run the .bat through the Windows shell with one correctly quoted command line.
+        # Avoid nested cmd.exe /s /c quoting, which breaks paths containing spaces.
+        command = '"' + str(sdkmanager) + '" --sdk_root="' + str(sdk_root) + '" --verbose'
+        for arg in args:
+            command += ' "' + str(arg) + '"'
         self.write("שלב התקנה: " + stage)
-        p = subprocess.run(["cmd.exe", "/d", "/s", "/c", command],
-            input=("y\\n" * 80), text=True, capture_output=True, env=env, timeout=timeout)
+        p = subprocess.run(command, shell=True, input=("y\\n" * 80),
+            text=True, capture_output=True, env=env, timeout=timeout)
         output = (p.stdout or "") + "\\n" + (p.stderr or "")
         self.write(output[-10000:] if output.strip() else "(Android SDK Manager לא החזיר פלט.)")
         if p.returncode != 0:
