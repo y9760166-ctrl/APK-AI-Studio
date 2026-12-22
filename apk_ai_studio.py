@@ -1,4 +1,4 @@
-import json, os, re, subprocess, threading, tkinter as tk, urllib.request, zipfile, shutil, tempfile
+import json, os, re, sys, subprocess, threading, tkinter as tk, urllib.request, zipfile, shutil, tempfile
 from pathlib import Path
 from tkinter import ttk, filedialog, messagebox
 from urllib.error import HTTPError, URLError
@@ -33,6 +33,11 @@ class App:
         root.geometry("1000x820")
         root.minsize(820, 700)
         root.configure(bg="#0b1220")
+        try:
+            icon_path = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "apk_ai_studio.ico"
+            root.iconbitmap(str(icon_path))
+        except Exception:
+            pass
 
         # עיצוב כהה, אחיד ותומך עברית/RTL
         style = ttk.Style()
