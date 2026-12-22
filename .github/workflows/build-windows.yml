@@ -1,0 +1,30 @@
+name: Build Windows EXE
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - '**.py'
+      - 'requirements.txt'
+      - 'BUILD_EXE.bat'
+      - '.github/workflows/build-windows.yml'
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Build EXE
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name APK_AI_Studio apk_ai_studio.py
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: APK-AI-Studio-Windows
+          path: dist/APK_AI_Studio.exe
+          if-no-files-found: error
