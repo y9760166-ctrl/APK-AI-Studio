@@ -64,8 +64,24 @@ class App:
                  font=("Arial", 27, "bold"), anchor="e").pack(anchor="e")
         tk.Label(title_area, text="הופכים רעיון לאפליקציית Android — בעזרת בינה מלאכותית",
                  bg="#0b1220", fg="#9aacc6", font=("Arial", 11), anchor="e").pack(anchor="e", pady=(4, 0))
-        tk.Label(header, text="ANDROID  •  AI BUILDER", bg="#123b46", fg="#65e0d5",
-                 font=("Arial", 9, "bold"), padx=13, pady=8).pack(side="left", anchor="n")
+        # סמל המותג: רובוט Android, מסגרת אפליקציה וניצוץ AI
+        logo = tk.Canvas(header, width=78, height=78, bg="#0b1220", highlightthickness=0)
+        logo.pack(side="left", anchor="n", padx=(0, 12))
+        logo.create_oval(3, 3, 75, 75, fill="#123b46", outline="#16a6a1", width=2)
+        logo.create_rounded_rectangle = None
+        logo.create_rectangle(21, 25, 57, 58, fill="#0d1829", outline="#42d9cf", width=2)
+        logo.create_arc(25, 13, 53, 41, start=0, extent=180, style="arc", outline="#9be85b", width=4)
+        logo.create_line(29, 15, 24, 8, fill="#9be85b", width=2)
+        logo.create_line(49, 15, 54, 8, fill="#9be85b", width=2)
+        logo.create_oval(31, 24, 35, 28, fill="#9be85b", outline="")
+        logo.create_oval(43, 24, 47, 28, fill="#9be85b", outline="")
+        logo.create_line(29, 36, 29, 49, fill="#42d9cf", width=3)
+        logo.create_line(49, 36, 49, 49, fill="#42d9cf", width=3)
+        logo.create_line(29, 49, 49, 49, fill="#42d9cf", width=3)
+        logo.create_line(39, 34, 39, 45, fill="#ffffff", width=2)
+        logo.create_line(34, 39, 44, 39, fill="#ffffff", width=2)
+        logo.create_line(61, 13, 61, 22, fill="#facc15", width=2)
+        logo.create_line(57, 17, 66, 17, fill="#facc15", width=2)
 
         # שלבי העבודה
         steps = tk.Frame(outer, bg="#10243a", padx=14, pady=11)
