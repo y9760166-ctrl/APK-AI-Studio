@@ -103,6 +103,7 @@ class App:
         tk.Label(keycard,text="המפתח נשמר בזיכרון התוכנה כל עוד היא פתוחה.",bg="#0c2445",fg="#a9c2e2",anchor="e").pack(fill="x",padx=15,pady=(0,6))
         self.key_entry=tk.Entry(keycard,textvariable=self.key,show="•",justify="right",bg="#061a35",fg="white",insertbackground="white",relief="flat")
         self.key_entry.pack(fill="x",padx=15,pady=(0,12),ipady=8)
+        self._enable_paste(self.key_entry)
         foldercard=tk.Frame(content,bg="#0c2445",highlightthickness=1,highlightbackground="#24558b"); foldercard.pack(fill="x",pady=(0,12))
         tk.Label(foldercard,text="📁  תיקיית שמירת הפרויקטים",bg="#0c2445",fg="white",font=("Arial",12,"bold"),anchor="e").pack(fill="x",padx=15,pady=(10,5))
         fr=tk.Frame(foldercard,bg="#0c2445"); fr.pack(fill="x",padx=15,pady=(0,11))
@@ -129,6 +130,29 @@ class App:
         tk.Label(self.page,text="APK AI Studio  •  בונים אפליקציות באנדרואיד בעזרת AI",bg="#041329",fg="#9dbde2",font=("Arial",9)).pack(fill="x",padx=14,pady=(0,12))
         self.root.after(200,self.check_toolchain)
         self.write("ברוך הבא ל־APK AI Studio. הממשק החדש אינו תלוי בתמונת רקע חיצונית, והגלילה זמינה לאורך כל הדף.")
+
+    def _enable_paste(self, entry):
+        # Explicit clipboard support for the masked API-key fields.
+        menu = tk.Menu(entry, tearoff=0)
+        def paste():
+            try:
+                value = self.root.clipboard_get()
+                entry.insert(tk.INSERT, value)
+            except tk.TclError:
+                self.write("הלוח ריק או שהתוכן אינו זמין להדבקה.")
+        menu.add_command(label="הדבק", command=paste)
+        menu.add_command(label="העתק", command=lambda: entry.event_generate("<<Copy>>"))
+        menu.add_command(label="גזור", command=lambda: entry.event_generate("<<Cut>>"))
+        menu.add_command(label="בחר הכול", command=lambda: (entry.select_range(0, tk.END), entry.icursor(tk.END)))
+        def show_menu(event):
+            try:
+                menu.tk_popup(event.x_root, event.y_root)
+            finally:
+                menu.grab_release()
+        entry.bind("<Button-3>", show_menu)
+        entry.bind("<Control-v>", lambda event: (entry.event_generate("<<Paste>>"), "break")[1])
+        entry.bind("<Control-V>", lambda event: (entry.event_generate("<<Paste>>"), "break")[1])
+        entry.bind("<Shift-Insert>", lambda event: (entry.event_generate("<<Paste>>"), "break")[1])
 
     def _draw_brand(self,cv):
         w=max(cv.winfo_width(),600); h=max(cv.winfo_height(),130)
@@ -161,7 +185,9 @@ class App:
         win.transient(self.root)
         tk.Label(win,text="הגדרות APK AI Studio",bg="#0b2344",fg="#79dfff",font=("Arial",16,"bold")).pack(anchor="e",padx=20,pady=(16,10))
         tk.Label(win,text="מפתח OpenAI",bg="#0b2344",fg="white",font=("Arial",12,"bold")).pack(anchor="e",padx=20,pady=(4,4))
-        tk.Entry(win,textvariable=self.key,show="•",justify="right",bg="#061a35",fg="white",insertbackground="white",relief="flat").pack(fill="x",padx=20,ipady=8)
+        settings_key_entry = tk.Entry(win,textvariable=self.key,show="•",justify="right",bg="#061a35",fg="white",insertbackground="white",relief="flat")
+        settings_key_entry.pack(fill="x",padx=20,ipady=8)
+        self._enable_paste(settings_key_entry)
         tk.Label(win,text="נתיבי כלי הבנייה המקומיים (ניתן לשנות)",bg="#0b2344",fg="#21d4bd",font=("Arial",12,"bold")).pack(anchor="e",padx=20,pady=(16,8))
         def path_row(label, variable):
             row=tk.Frame(win,bg="#0b2344"); row.pack(fill="x",padx=20,pady=4)
