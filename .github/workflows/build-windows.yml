@@ -20,8 +20,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+      - name: Generate application icon
+        run: python make_icon.py
       - name: Build EXE
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name APK_AI_Studio apk_ai_studio.py
+        run: pyinstaller --noconfirm --clean --onefile --windowed --icon apk_ai_studio.ico --name APK_AI_Studio apk_ai_studio.py
       - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:
