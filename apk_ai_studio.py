@@ -368,7 +368,7 @@ class App:
         try:
             self.project = None
             self.write("פונה ל-OpenAI ומייצר את קובצי האפליקציה...")
-            payload = {"model":"gpt-4.1-mini", "instructions":SYSTEM, "input":prompt, "text":{"format":{"type":"json_object"}}}
+            payload = {"model":"gpt-4.1-mini", "instructions":SYSTEM, "input":"Return the complete Android project as JSON. The response must be a JSON object with a files property. User request:\\n" + prompt, "text":{"format":{"type":"json_object"}}}
             req = urllib.request.Request("https://api.openai.com/v1/responses", data=json.dumps(payload).encode(), headers={"Authorization":"Bearer " + key, "Content-Type":"application/json"}, method="POST")
             with urllib.request.urlopen(req, timeout=240) as res: data = json.loads(res.read().decode("utf-8"))
             out = data.get("output_text") or ""
