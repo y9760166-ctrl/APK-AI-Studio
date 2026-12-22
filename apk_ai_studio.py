@@ -145,15 +145,39 @@ class App:
     def download(self, url, dest, label):
         dest = Path(dest); dest.parent.mkdir(parents=True, exist_ok=True)
         self.write("מוריד " + label + "...")
-        req = urllib.request.Request(url, headers={"User-Agent": "APK-AI-Studio"})
-        with urllib.request.urlopen(req, timeout=90) as response, open(dest, "wb") as f:
-            total = int(response.headers.get("Content-Length", "0")); done = 0
-            while True:
-                chunk = response.read(1024 * 1024)
-                if not chunk: break
-                f.write(chunk); done += len(chunk)
-                if total: self.set_status(f"{label}: {done*100//total}%")
-        self.write(label + " הורד.")
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 APK-AI-Studio/1.1", "Accept": "application/zip, application/octet-stream, */*"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as response, open(dest, "wb") as f:
+                total = int(response.headers.get("Content-Length", "0")); done = 0
+                final_url = response.geturl()
+                content_type = response.headers.get("Content-Type", "unknown")
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk: break
+                    f.write(chunk); done += len(chunk)
+                    if total: self.set_status(f"{label}: {done*100//total}%")
+            if done < 4:
+                raise RuntimeError(f"{label}: הקובץ שהתקבל ריק או קצר מדי ({done} bytes).")
+            with open(dest, "rb") as check:
+                signature = check.read(4)
+            if signature[:2] != b"PK":
+                with open(dest, "rb") as check:
+                    sample = check.read(240).decode("utf-8", "replace").replace("\\r", " ").replace("\\n", " ")
+                raise RuntimeError(
+                    f"{label}: השרת לא החזיר ZIP תקין. Content-Type={content_type}; "
+                    f"כתובת סופית={final_url}; תחילת התשובה={sample[:180]}. "
+                    "ייתכן שההורדה נחסמה/הוחלפה בדף שגיאה של סינון הרשת."
+                )
+            with zipfile.ZipFile(dest) as archive:
+                bad = archive.testzip()
+                if bad:
+                    raise RuntimeError(f"{label}: קובץ ZIP פגום (הקובץ הפנימי {bad}).")
+        except Exception:
+            if dest.exists():
+                try: dest.unlink()
+                except OSError: pass
+            raise
+        self.write(f"{label} הורד ונבדק בהצלחה ({done//1024//1024} MB).")
     def install_toolchain(self):
         threading.Thread(target=self._install_toolchain, daemon=True).start()
     def _install_toolchain(self):
