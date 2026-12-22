@@ -379,7 +379,7 @@ class App:
                     "contents":[{"role":"user","parts":[{"text":"Return the complete Android project as JSON. The response must be a JSON object with a files property. User request:\\n"+prompt}]}],
                     "generationConfig":{"responseMimeType":"application/json","temperature":0.2}
                 }
-                url="https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+                url="https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
                 headers={"x-goog-api-key":key,"Content-Type":"application/json"}
             else:
                 self.write("פונה ל-OpenAI ומייצר את קובצי האפליקציה...")
