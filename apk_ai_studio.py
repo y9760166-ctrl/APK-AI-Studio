@@ -40,6 +40,7 @@ class App:
         root.configure(bg="#06152c")
         self.project=None
         self.key=tk.StringVar()
+        self.provider=tk.StringVar(value="Gemini (חינמי)")
         self.folder=tk.StringVar(value=str(Path.home()/"APK_AI_Projects"))
         saved = {}
         try:
@@ -100,8 +101,10 @@ class App:
         ttk.Button(actions,text="▣  דוגמה",style="Blue.TButton",command=self._set_example).pack(side="left",padx=4)
         ttk.Button(actions,text="🗑  נקה",style="Purple.TButton",command=lambda:self.prompt.delete("1.0","end")).pack(side="left",padx=4)
         keycard=tk.Frame(content,bg="#0c2445",highlightthickness=1,highlightbackground="#24558b"); keycard.pack(fill="x",pady=(0,12))
-        tk.Label(keycard,text="🔑  מפתח OpenAI",bg="#0c2445",fg="white",font=("Arial",12,"bold"),anchor="e").pack(fill="x",padx=15,pady=(10,5))
-        tk.Label(keycard,text="המפתח נשמר בזיכרון התוכנה כל עוד היא פתוחה.",bg="#0c2445",fg="#a9c2e2",anchor="e").pack(fill="x",padx=15,pady=(0,6))
+        tk.Label(keycard,text="🔑  בחירת ספק AI",bg="#0c2445",fg="white",font=("Arial",12,"bold"),anchor="e").pack(fill="x",padx=15,pady=(10,5))
+        self.provider_box=ttk.Combobox(keycard,textvariable=self.provider,values=["Gemini (חינמי)","OpenAI"],state="readonly",justify="right")
+        self.provider_box.pack(fill="x",padx=15,pady=(0,8))
+        tk.Label(keycard,text="מפתח API של הספק שנבחר. Gemini מציע מסלול חינמי בכפוף למכסות.",bg="#0c2445",fg="#a9c2e2",anchor="e").pack(fill="x",padx=15,pady=(0,6))
         self.key_entry=tk.Entry(keycard,textvariable=self.key,show="•",justify="right",bg="#061a35",fg="white",insertbackground="white",relief="flat")
         self.key_entry.pack(fill="x",padx=15,pady=(0,12),ipady=8)
         self._enable_paste(self.key_entry)
@@ -208,7 +211,9 @@ class App:
         win=tk.Toplevel(self.root); win.title("הגדרות"); win.geometry("820x470"); win.configure(bg="#0b2344")
         win.transient(self.root)
         tk.Label(win,text="הגדרות APK AI Studio",bg="#0b2344",fg="#79dfff",font=("Arial",16,"bold")).pack(anchor="e",padx=20,pady=(16,10))
-        tk.Label(win,text="מפתח OpenAI",bg="#0b2344",fg="white",font=("Arial",12,"bold")).pack(anchor="e",padx=20,pady=(4,4))
+        tk.Label(win,text="ספק AI: "+self.provider.get(),bg="#0b2344",fg="white",font=("Arial",12,"bold")).pack(anchor="e",padx=20,pady=(4,4))
+        provider_box=ttk.Combobox(win,textvariable=self.provider,values=["Gemini (חינמי)","OpenAI"],state="readonly",justify="right")
+        provider_box.pack(fill="x",padx=20,pady=(0,8))
         settings_key_entry = tk.Entry(win,textvariable=self.key,show="•",justify="right",bg="#061a35",fg="white",insertbackground="white",relief="flat")
         settings_key_entry.pack(fill="x",padx=20,ipady=8)
         self._enable_paste(settings_key_entry)
@@ -238,7 +243,7 @@ class App:
             except Exception as e: messagebox.showerror("שגיאה בשמירת הגדרות",str(e),parent=win)
         tk.Button(win,text="שמור הגדרות",command=save_and_close,bg="#0878e8",fg="white",relief="flat",font=("Arial",11,"bold"),padx=20,pady=8).pack(pady=14)
     def show_help(self):
-        messagebox.showinfo("עזרה","1. פתח הגדרות והזן מפתח OpenAI.\n2. תאר את האפליקציה בתיבה.\n3. צור אפליקציה עם AI.\n4. התקן כלי בנייה פעם אחת ובנה APK.")
+        messagebox.showinfo("עזרה","1. בחר ספק AI והזן מפתח API מתאים.\n2. לתחילת עבודה ללא תשלום בחר Gemini ופתח https://aistudio.google.com/apikey ליצירת מפתח.\n3. תאר את האפליקציה ולחץ צור אפליקציה עם AI.\n4. התקן כלי בנייה פעם אחת ובנה APK.")
     def choose(self):
         p=filedialog.askdirectory()
         if p:self.folder.set(p)
@@ -362,31 +367,59 @@ class App:
     def generate(self):
         key = self.key.get().strip(); prompt = self.prompt.get("1.0", "end").strip()
         if not key or not prompt:
-            messagebox.showwarning(APP_NAME, "יש להזין מפתח API ותיאור אפליקציה."); return
-        threading.Thread(target=self._generate, args=(key, prompt), daemon=True).start()
-    def _generate(self, key, prompt):
+            messagebox.showwarning(APP_NAME, "יש להזין מפתח API של הספק שנבחר ותיאור אפליקציה."); return
+        threading.Thread(target=self._generate, args=(key, prompt, self.provider.get()), daemon=True).start()
+    def _generate(self, key, prompt, provider):
         try:
             self.project = None
-            self.write("פונה ל-OpenAI ומייצר את קובצי האפליקציה...")
-            payload = {"model":"gpt-4.1-mini", "instructions":SYSTEM, "input":"Return the complete Android project as JSON. The response must be a JSON object with a files property. User request:\\n" + prompt, "text":{"format":{"type":"json_object"}}}
-            req = urllib.request.Request("https://api.openai.com/v1/responses", data=json.dumps(payload).encode(), headers={"Authorization":"Bearer " + key, "Content-Type":"application/json"}, method="POST")
-            with urllib.request.urlopen(req, timeout=240) as res: data = json.loads(res.read().decode("utf-8"))
-            out = data.get("output_text") or ""
-            if not out:
-                out = "".join(c.get("text","") for item in data.get("output",[]) for c in item.get("content",[]) if c.get("type") == "output_text")
-            files = json.loads(out).get("files", {})
-            if not files: raise ValueError("לא התקבלו קובצי פרויקט.")
-            base = Path(self.folder.get()); base.mkdir(parents=True, exist_ok=True)
-            dest = base / ("AndroidApp_" + datetime.now().strftime("%Y%m%d_%H%M%S"))
-            for name, content in files.items():
-                rel = Path(name)
-                if rel.is_absolute() or ".." in rel.parts: continue
-                full = dest / rel; full.parent.mkdir(parents=True, exist_ok=True); full.write_text(content, encoding="utf-8")
-            self.project = dest
-            self.write("הפרויקט נוצר: " + str(dest))
-            self.write("כעת ניתן ללחוץ על ׳בניית APK׳. אם חסר קובץ בפרויקט, ניתן לבקש מה-AI ליצור אותו מחדש.")
-        except HTTPError as e: self.write("שגיאת API: " + str(e.code) + " " + e.read().decode("utf-8","replace")[:1500])
-        except Exception as e: self.write("שגיאה ביצירת הפרויקט: " + str(e))
+            if provider.startswith("Gemini"):
+                self.write("פונה ל-Google Gemini ומייצר את קובצי האפליקציה...")
+                payload = {
+                    "systemInstruction":{"parts":[{"text":SYSTEM}]},
+                    "contents":[{"role":"user","parts":[{"text":"Return the complete Android project as JSON. The response must be a JSON object with a files property. User request:\\n"+prompt}]}],
+                    "generationConfig":{"responseMimeType":"application/json","temperature":0.2}
+                }
+                url="https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+                headers={"x-goog-api-key":key,"Content-Type":"application/json"}
+            else:
+                self.write("פונה ל-OpenAI ומייצר את קובצי האפליקציה...")
+                payload={"model":"gpt-4.1-mini","instructions":SYSTEM,"input":"Return the complete Android project as JSON. The response must be a JSON object with a files property. User request:\\n"+prompt,"text":{"format":{"type":"json_object"}}}
+                url="https://api.openai.com/v1/responses"
+                headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"}
+            req=urllib.request.Request(url,data=json.dumps(payload).encode("utf-8"),headers=headers,method="POST")
+            with urllib.request.urlopen(req,timeout=300) as res: data=json.loads(res.read().decode("utf-8"))
+            if provider.startswith("Gemini"):
+                candidates=data.get("candidates",[])
+                out="".join(p.get("text","") for p in (candidates[0].get("content",{}).get("parts",[]) if candidates else []))
+                if not out:
+                    reason=candidates[0].get("finishReason","לא ידוע") if candidates else "ללא תשובת מועמד"
+                    raise ValueError("Gemini לא החזיר קוד. סיבת הסיום: "+str(reason)+". בדוק את המכסה או נסה שוב מאוחר יותר.")
+            else:
+                out=data.get("output_text") or "".join(c.get("text","") for item in data.get("output",[]) for c in item.get("content",[]) if c.get("type")=="output_text")
+            result=json.loads(out)
+            files=result.get("files",{}) if isinstance(result,dict) else {}
+            if not isinstance(files,dict) or not files: raise ValueError("לא התקבלו קובצי פרויקט תקינים מה-AI.")
+            required=["settings.gradle","build.gradle","app/build.gradle","app/src/main/AndroidManifest.xml"]
+            missing=[n for n in required if n not in files]
+            if missing: raise ValueError("ה-AI לא החזיר את קובצי Android החיוניים: "+", ".join(missing))
+            base=Path(self.folder.get()); base.mkdir(parents=True,exist_ok=True)
+            dest=base/("AndroidApp_"+datetime.now().strftime("%Y%m%d_%H%M%S"))
+            written=0
+            for name,content in files.items():
+                rel=Path(str(name))
+                if rel.is_absolute() or ".." in rel.parts or not isinstance(content,str): continue
+                full=(dest/rel).resolve()
+                if dest.resolve() not in full.parents: continue
+                full.parent.mkdir(parents=True,exist_ok=True); full.write_text(content,encoding="utf-8"); written+=1
+            if not (dest/"app/src/main/AndroidManifest.xml").is_file() or not (dest/"app/build.gradle").is_file():
+                raise ValueError("שמירת קובצי הפרויקט לא הושלמה. לא נוצר פרויקט Android תקין.")
+            self.project=dest
+            self.write(f"הפרויקט נוצר בהצלחה ({written} קבצים): "+str(dest))
+            self.write("כעת ניתן ללחוץ על ׳בניית APK׳.")
+        except HTTPError as e:
+            detail=e.read().decode("utf-8","replace")[:1800]
+            self.write("שגיאת API: "+str(e.code)+" "+detail)
+        except Exception as e: self.write("שגיאה ביצירת הפרויקט: "+str(e))
     def build(self):
         folder = self.project or filedialog.askdirectory(title="בחר תיקיית פרויקט Android או תיקיית האב שלה")
         if not folder: return
