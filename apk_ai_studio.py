@@ -216,6 +216,19 @@ class App:
         self.write(f"{label} הורד ונבדק בהצלחה ({done//1024//1024} MB).")
     def install_toolchain(self):
         threading.Thread(target=self._install_toolchain, daemon=True).start()
+    def _run_sdkmanager(self, sdkmanager, sdk_root, args, env, timeout, stage):
+        # sdkmanager is a Windows .bat file: launch it explicitly through cmd.exe.
+        command = '""' + str(sdkmanager) + '" --sdk_root="' + str(sdk_root) + '" --verbose ' + " ".join('"' + x + '"' for x in args) + '"'
+        self.write("שלב התקנה: " + stage)
+        p = subprocess.run(["cmd.exe", "/d", "/s", "/c", command],
+            input=("y\\n" * 80), text=True, capture_output=True, env=env, timeout=timeout)
+        output = (p.stdout or "") + "\\n" + (p.stderr or "")
+        self.write(output[-10000:] if output.strip() else "(Android SDK Manager לא החזיר פלט.)")
+        if p.returncode != 0:
+            detail = output.strip()[-1800:] or "אין פירוט מהתהליך."
+            raise RuntimeError(f"{stage} נכשל (קוד {p.returncode}). פרטים: {detail}")
+        return output
+
     def _install_toolchain(self):
         try:
             TOOLCHAIN.mkdir(parents=True, exist_ok=True)
@@ -234,20 +247,27 @@ class App:
                 safe_extract(gzip, TOOLCHAIN)
             java = self.jdk_path()
             sdkmanager = TOOLCHAIN / "android-sdk" / "cmdline-tools" / "latest" / "bin" / "sdkmanager.bat"
-            env = os.environ.copy(); env["JAVA_HOME"] = str(java); env["ANDROID_HOME"] = str(TOOLCHAIN / "android-sdk"); env["ANDROID_SDK_ROOT"] = env["ANDROID_HOME"]
+            sdk = TOOLCHAIN / "android-sdk"
+            if not java or not (java / "bin" / "java.exe").exists():
+                raise RuntimeError("לא נמצא java.exe לאחר חילוץ JDK 17.")
+            if not sdkmanager.exists():
+                raise RuntimeError("לא נמצא sdkmanager.bat בתיקיית Android command-line tools.")
+            env = os.environ.copy()
+            env["JAVA_HOME"] = str(java); env["ANDROID_HOME"] = str(sdk); env["ANDROID_SDK_ROOT"] = str(sdk)
             env["PATH"] = str(java / "bin") + os.pathsep + env["PATH"]
-            self.write("מקבל רישיונות Android ומתקין Platform 35, Build Tools ו-Platform Tools...")
-            p = subprocess.run([str(sdkmanager), "--sdk_root=" + env["ANDROID_HOME"], "--licenses"], input=("y\n" * 40), text=True, capture_output=True, env=env, timeout=900)
-            self.write((p.stdout + "\n" + p.stderr)[-5000:])
-            packages = ["platform-tools", "platforms;android-35", "build-tools;35.0.0"]
-            p = subprocess.run([str(sdkmanager), "--sdk_root=" + env["ANDROID_HOME"]] + packages, input=("y\n" * 40), text=True, capture_output=True, env=env, timeout=1800)
-            self.write((p.stdout + "\n" + p.stderr)[-7000:])
-            if p.returncode != 0: raise RuntimeError("התקנת Android SDK נכשלה. בדוק את הודעות ההתקנה.")
+            version = subprocess.run([str(java / "bin" / "java.exe"), "-version"],capture_output=True,text=True,env=env,timeout=30)
+            self.write("בדיקת Java: " + ((version.stderr or version.stdout).strip()[-500:]))
+            if version.returncode != 0: raise RuntimeError("Java 17 לא מצליח לפעול: " + (version.stderr or version.stdout)[-1000:])
+            self._run_sdkmanager(sdkmanager,sdk,["--licenses"],env,900,"קבלת רישיונות Android")
+            self._run_sdkmanager(sdkmanager,sdk,["platform-tools","platforms;android-35","build-tools;35.0.0"],env,1800,"התקנת Android SDK (Platform 35, Build Tools ו-Platform Tools)")
+            required=[sdk/"platform-tools"/"adb.exe",sdk/"platforms"/"android-35"/"android.jar",sdk/"build-tools"/"35.0.0"/"aapt.exe"]
+            missing=[str(x) for x in required if not x.exists()]
+            if missing: raise RuntimeError("ההתקנה הסתיימה אך חסרים קבצים: " + ", ".join(missing))
             self.write("התקנת כלי הבנייה הסתיימה בהצלחה.")
             self.set_status("כלי הבנייה מותקנים ומוכנים.")
         except Exception as e:
             self.write("שגיאה בהתקנת כלי הבנייה: " + str(e))
-            self.set_status("ההתקנה לא הושלמה. אפשר לנסות שוב.")
+            self.set_status("ההתקנה נכשלה — פתח את יומן הפעילות לפרטים.")
     def generate(self):
         key = self.key.get().strip(); prompt = self.prompt.get("1.0", "end").strip()
         if not key or not prompt:
