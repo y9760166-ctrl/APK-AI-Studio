@@ -28,155 +28,82 @@ def safe_extract(zip_path, target):
 
 class App:
     def __init__(self, root):
-        self.root = root
-        root.title(APP_NAME + " | סביבת פיתוח")
-        root.geometry("1000x820")
-        root.minsize(820, 700)
-        root.configure(bg="#0b1220")
-        try:
-            icon_path = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "apk_ai_studio.ico"
-            root.iconbitmap(str(icon_path))
-        except Exception:
-            pass
-
-        # עיצוב כהה, אחיד ותומך עברית/RTL
-        style = ttk.Style()
-        style.theme_use("clam")
-        style.configure(".", font=("Arial", 10))
-        style.configure("TFrame", background="#0b1220")
-        style.configure("Card.TFrame", background="#131f33")
-        style.configure("TLabel", background="#0b1220", foreground="#e7eefb")
-        style.configure("Card.TLabel", background="#131f33", foreground="#e7eefb")
-        style.configure("Muted.TLabel", background="#0b1220", foreground="#9aacc6")
-        style.configure("CardMuted.TLabel", background="#131f33", foreground="#9aacc6")
-        style.configure("Title.TLabel", background="#0b1220", foreground="#ffffff", font=("Arial", 25, "bold"))
-        style.configure("Section.TLabel", background="#131f33", foreground="#ffffff", font=("Arial", 12, "bold"))
-        style.configure("Accent.TButton", background="#16a6a1", foreground="#061521", font=("Arial", 10, "bold"), padding=(15, 10), borderwidth=0)
-        style.map("Accent.TButton", background=[("active", "#35c5bd"), ("disabled", "#38545e")])
-        style.configure("Secondary.TButton", background="#22334c", foreground="#e7eefb", padding=(13, 9), borderwidth=0)
-        style.map("Secondary.TButton", background=[("active", "#304967")])
-        style.configure("TEntry", fieldbackground="#0d1829", foreground="#ffffff", insertcolor="#ffffff", padding=9)
-        style.configure("Horizontal.TProgressbar", troughcolor="#26364d", background="#16a6a1")
-
-        outer = tk.Frame(root, bg="#0b1220")
-        outer.pack(fill="both", expand=True, padx=24, pady=20)
-
-        header = tk.Frame(outer, bg="#0b1220")
-        header.pack(fill="x", pady=(0, 18))
-        title_area = tk.Frame(header, bg="#0b1220")
-        title_area.pack(side="right", fill="x", expand=True)
-        tk.Label(title_area, text="APK AI Studio", bg="#0b1220", fg="#ffffff",
-                 font=("Arial", 27, "bold"), anchor="e").pack(anchor="e")
-        tk.Label(title_area, text="הופכים רעיון לאפליקציית Android — בעזרת בינה מלאכותית",
-                 bg="#0b1220", fg="#9aacc6", font=("Arial", 11), anchor="e").pack(anchor="e", pady=(4, 0))
-        # סמל המותג: רובוט Android, מסגרת אפליקציה וניצוץ AI
-        logo = tk.Canvas(header, width=78, height=78, bg="#0b1220", highlightthickness=0)
-        logo.pack(side="left", anchor="n", padx=(0, 12))
-        logo.create_oval(3, 3, 75, 75, fill="#123b46", outline="#16a6a1", width=2)
-        logo.create_rounded_rectangle = None
-        logo.create_rectangle(21, 25, 57, 58, fill="#0d1829", outline="#42d9cf", width=2)
-        logo.create_arc(25, 13, 53, 41, start=0, extent=180, style="arc", outline="#9be85b", width=4)
-        logo.create_line(29, 15, 24, 8, fill="#9be85b", width=2)
-        logo.create_line(49, 15, 54, 8, fill="#9be85b", width=2)
-        logo.create_oval(31, 24, 35, 28, fill="#9be85b", outline="")
-        logo.create_oval(43, 24, 47, 28, fill="#9be85b", outline="")
-        logo.create_line(29, 36, 29, 49, fill="#42d9cf", width=3)
-        logo.create_line(49, 36, 49, 49, fill="#42d9cf", width=3)
-        logo.create_line(29, 49, 49, 49, fill="#42d9cf", width=3)
-        logo.create_line(39, 34, 39, 45, fill="#ffffff", width=2)
-        logo.create_line(34, 39, 44, 39, fill="#ffffff", width=2)
-        logo.create_line(61, 13, 61, 22, fill="#facc15", width=2)
-        logo.create_line(57, 17, 66, 17, fill="#facc15", width=2)
-
-        # שלבי העבודה
-        steps = tk.Frame(outer, bg="#10243a", padx=14, pady=11)
-        steps.pack(fill="x", pady=(0, 14))
-        tk.Label(steps, text="①  הגדרת מפתח", bg="#10243a", fg="#70d9d0", font=("Arial", 10, "bold")).pack(side="right", padx=12)
-        tk.Label(steps, text="②  תיאור האפליקציה", bg="#10243a", fg="#d9e5f5", font=("Arial", 10, "bold")).pack(side="right", padx=12)
-        tk.Label(steps, text="③  יצירת פרויקט", bg="#10243a", fg="#d9e5f5", font=("Arial", 10, "bold")).pack(side="right", padx=12)
-        tk.Label(steps, text="④  בניית APK", bg="#10243a", fg="#d9e5f5", font=("Arial", 10, "bold")).pack(side="right", padx=12)
-
-        # כרטיס מפתח
-        key_card = tk.Frame(outer, bg="#131f33", padx=18, pady=15)
-        key_card.pack(fill="x", pady=(0, 12))
-        tk.Label(key_card, text="מפתח OpenAI", bg="#131f33", fg="#ffffff",
-                 font=("Arial", 12, "bold"), anchor="e").pack(anchor="e")
-        tk.Label(key_card, text="המפתח נשאר במחשב שלך ומשמש לשליחת בקשת יצירת האפליקציה.",
-                 bg="#131f33", fg="#9aacc6", font=("Arial", 9), anchor="e").pack(anchor="e", pady=(3, 9))
-        self.key = tk.StringVar()
-        self.key_entry = tk.Entry(key_card, textvariable=self.key, show="•", justify="right",
-                                  bg="#0d1829", fg="#ffffff", insertbackground="#ffffff",
-                                  relief="flat", font=("Arial", 11), highlightthickness=1,
-                                  highlightbackground="#30445f", highlightcolor="#16a6a1")
-        self.key_entry.pack(fill="x", ipady=9)
-
-        # כרטיס תיאור
-        prompt_card = tk.Frame(outer, bg="#131f33", padx=18, pady=15)
-        prompt_card.pack(fill="x", pady=(0, 12))
-        tk.Label(prompt_card, text="מה תרצה שהאפליקציה תעשה?", bg="#131f33", fg="#ffffff",
-                 font=("Arial", 12, "bold"), anchor="e").pack(anchor="e")
-        tk.Label(prompt_card, text="כתוב בעברית חופשית. אפשר לפרט מסכים, כפתורים, צבעים והתנהגות.",
-                 bg="#131f33", fg="#9aacc6", font=("Arial", 9), anchor="e").pack(anchor="e", pady=(3, 9))
-        self.prompt = tk.Text(prompt_card, height=7, wrap="word", font=("Arial", 11),
-                              bg="#0d1829", fg="#f2f6ff", insertbackground="#ffffff",
-                              relief="flat", padx=12, pady=10, highlightthickness=1,
-                              highlightbackground="#30445f", highlightcolor="#16a6a1")
-        self.prompt.tag_configure("rtl", justify="right")
-        self.prompt.pack(fill="x")
-        self.prompt.insert("1.0", "בנה אפליקציה פשוטה לניהול משימות עם הוספה, סימון כהושלם ומחיקה.")
-        self.prompt.tag_add("rtl", "1.0", "end")
-
-        # תיקיית פרויקטים
-        path_card = tk.Frame(outer, bg="#131f33", padx=18, pady=13)
-        path_card.pack(fill="x", pady=(0, 12))
-        tk.Label(path_card, text="מיקום שמירת הפרויקטים", bg="#131f33", fg="#ffffff",
-                 font=("Arial", 11, "bold"), anchor="e").pack(anchor="e")
-        path_row = tk.Frame(path_card, bg="#131f33")
-        path_row.pack(fill="x", pady=(7, 0))
-        self.folder = tk.StringVar(value=str(Path.home() / "APK_AI_Projects"))
-        self.folder_entry = tk.Entry(path_row, textvariable=self.folder, justify="right",
-                                     bg="#0d1829", fg="#ffffff", insertbackground="#ffffff",
-                                     relief="flat", font=("Arial", 10), highlightthickness=1,
-                                     highlightbackground="#30445f", highlightcolor="#16a6a1")
-        self.folder_entry.pack(side="right", fill="x", expand=True, ipady=8, padx=(0, 9))
-        ttk.Button(path_row, text="עיון בתיקיות", style="Secondary.TButton", command=self.choose).pack(side="left")
-
-        # פעולות
-        actions = tk.Frame(outer, bg="#0b1220")
-        actions.pack(fill="x", pady=(2, 12))
-        ttk.Button(actions, text="✦  יצירת פרויקט בעזרת AI", style="Accent.TButton",
-                   command=self.generate).pack(side="right")
-        ttk.Button(actions, text="⚙  התקנת כלי בניית APK", style="Secondary.TButton",
-                   command=self.install_toolchain).pack(side="left")
-        ttk.Button(actions, text="בנה APK  ▶", style="Secondary.TButton",
-                   command=self.build).pack(side="left", padx=(8, 0))
-
-        # מצב מערכת
-        status_card = tk.Frame(outer, bg="#10243a", padx=14, pady=10)
-        status_card.pack(fill="x", pady=(0, 10))
-        tk.Label(status_card, text="סטטוס מערכת", bg="#10243a", fg="#70d9d0",
-                 font=("Arial", 9, "bold")).pack(side="right", padx=(0, 10))
-        self.status = tk.StringVar(value="בודק רכיבי בנייה...")
-        tk.Label(status_card, textvariable=self.status, bg="#10243a", fg="#e7eefb",
-                 font=("Arial", 10), anchor="e").pack(side="right", fill="x", expand=True)
-
-        # יומן פעילות
-        log_header = tk.Frame(outer, bg="#0b1220")
-        log_header.pack(fill="x", pady=(2, 6))
-        tk.Label(log_header, text="יומן פעילות", bg="#0b1220", fg="#ffffff",
-                 font=("Arial", 11, "bold")).pack(side="right")
-        tk.Label(log_header, text="הודעות והתקדמות", bg="#0b1220", fg="#7186a3",
-                 font=("Arial", 9)).pack(side="left")
-        log_frame = tk.Frame(outer, bg="#131f33", padx=8, pady=8)
-        log_frame.pack(fill="both", expand=True)
-        self.log = tk.Text(log_frame, wrap="word", state="disabled", height=9,
-                           bg="#0a1525", fg="#cbd8ea", insertbackground="#ffffff",
-                           relief="flat", padx=10, pady=8, font=("Consolas", 9))
-        self.log.tag_configure("rtl", justify="right", lmargin1=8, lmargin2=8)
-        self.log.pack(fill="both", expand=True)
-        self.project = None
-        self.root.after(200, self.check_toolchain)
-        self.write("ברוך הבא ל־APK AI Studio. בפעם הראשונה יש להתקין את כלי הבנייה.")
+        self.root=root
+        root.title("APK AI Studio | בונים אפליקציות Android בעזרת AI")
+        root.geometry("1280x900"); root.minsize(980,720); root.configure(bg="#06152c")
+        try: root.iconbitmap(str(Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parent))/"apk_ai_studio.ico"))
+        except Exception: pass
+        self.colors={"bg":"#06152c","panel":"#0b2c59","green":"#27bd37","blue":"#0878e8"}
+        st=ttk.Style(); st.theme_use("clam"); st.configure(".",font=("Arial",11))
+        for name,bg,fg in [("Green.TButton","#22b934","white"),("Blue.TButton","#0878e8","white"),("Purple.TButton","#7735d8","white"),("Dark.TButton","#173b66","white")]:
+            st.configure(name,background=bg,foreground=fg,font=("Arial",11,"bold"),padding=(13,10),borderwidth=0)
+            st.map(name,background=[("active",bg)])
+        wrap=tk.Frame(root,bg="#06152c"); wrap.pack(fill="both",expand=True)
+        self.canvas=tk.Canvas(wrap,bg="#06152c",highlightthickness=0)
+        sb=ttk.Scrollbar(wrap,orient="vertical",command=self.canvas.yview); sb.pack(side="right",fill="y")
+        self.canvas.configure(yscrollcommand=sb.set); self.canvas.pack(side="left",fill="both",expand=True)
+        page=tk.Frame(self.canvas,bg="#06152c"); win=self.canvas.create_window((0,0),window=page,anchor="nw")
+        page.bind("<Configure>",lambda e:self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self.canvas.bind("<Configure>",lambda e:self.canvas.itemconfigure(win,width=e.width))
+        self.canvas.bind_all("<MouseWheel>",lambda e:self.canvas.yview_scroll(int(-e.delta/120),"units"))
+        hero=tk.Canvas(page,height=250,bg="#061a39",highlightthickness=1,highlightbackground="#1761a8")
+        hero.pack(fill="x",padx=14,pady=(14,10)); hero.bind("<Configure>",lambda e:self._draw_hero(hero,e.width,e.height))
+        self._draw_hero(hero,1200,250)
+        body=tk.Frame(page,bg="#06152c"); body.pack(fill="both",expand=True,padx=14,pady=(0,12))
+        nav=tk.Frame(body,bg="#081d3b",width=205,highlightthickness=1,highlightbackground="#1559a2")
+        nav.pack(side="left",fill="y",padx=(0,12)); nav.pack_propagate(False)
+        tk.Label(nav,text="תפריט ראשי",bg="#081d3b",fg="#7ddfff",font=("Arial",14,"bold")).pack(pady=(18,14))
+        for label,sym,color,cmd in [("בית","⌂","#20a9ff",lambda:self.canvas.yview_moveto(0)),("התקנת כלי בנייה","🤖","#b36aff",self.install_toolchain),("בניית APK","⚙","#ffc928",self.build),("עזרה","ⓘ","#39d66b",lambda:messagebox.showinfo("עזרה","הזן מפתח, תאר אפליקציה, צור פרויקט ובנה APK.")),("יציאה","↪","#ff5968",root.destroy)]:
+            tk.Button(nav,text=f"{sym}   {label}",command=cmd,anchor="e",bg="#102c52",fg=color,activebackground="#174779",activeforeground="white",relief="flat",bd=0,font=("Arial",12,"bold"),padx=13,pady=15,cursor="hand2").pack(fill="x",padx=9,pady=5)
+        content=tk.Frame(body,bg="#06152c"); content.pack(side="right",fill="both",expand=True)
+        card=tk.Frame(content,bg="#0b2c59",highlightthickness=1,highlightbackground="#147de0"); card.pack(fill="x",pady=(0,12))
+        tk.Label(card,text="💬  תאר את האפליקציה שלך",bg="#0b2c59",fg="white",font=("Arial",19,"bold"),anchor="e").pack(fill="x",padx=20,pady=(16,5))
+        tk.Label(card,text="כתוב כאן בעברית מה אתה רוצה שהאפליקציה תעשה:",bg="#0b2c59",fg="#d8e9ff",anchor="e").pack(fill="x",padx=20,pady=(0,8))
+        self.prompt=tk.Text(card,height=6,wrap="word",font=("Arial",12),bg="#061a35",fg="#f5f8ff",insertbackground="white",relief="flat",padx=14,pady=12,highlightthickness=1,highlightbackground="#4b83bd")
+        self.prompt.pack(fill="x",padx=18,pady=(0,14)); self.prompt.tag_configure("rtl",justify="right")
+        self.prompt.insert("1.0","בנה אפליקציה פשוטה לניהול משימות עם הוספה, סימון כהושלם ומחיקה."); self.prompt.tag_add("rtl","1.0","end")
+        keycard=tk.Frame(content,bg="#0c2445",highlightthickness=1,highlightbackground="#24558b"); keycard.pack(fill="x",pady=(0,12))
+        tk.Label(keycard,text="🔑  מפתח OpenAI",bg="#0c2445",fg="white",font=("Arial",13,"bold"),anchor="e").pack(fill="x",padx=17,pady=(12,5))
+        tk.Label(keycard,text="המפתח נשאר במחשב שלך ומשמש ליצירת קוד האפליקציה.",bg="#0c2445",fg="#a9c2e2",anchor="e").pack(fill="x",padx=17,pady=(0,8))
+        self.key=tk.StringVar(); self.key_entry=tk.Entry(keycard,textvariable=self.key,show="•",justify="right",bg="#061a35",fg="white",insertbackground="white",relief="flat",font=("Arial",11)); self.key_entry.pack(fill="x",padx=17,pady=(0,14),ipady=9)
+        pathcard=tk.Frame(content,bg="#0c2445",highlightthickness=1,highlightbackground="#24558b"); pathcard.pack(fill="x",pady=(0,12))
+        tk.Label(pathcard,text="📁  מיקום שמירת הפרויקטים",bg="#0c2445",fg="white",font=("Arial",12,"bold"),anchor="e").pack(fill="x",padx=17,pady=(12,6))
+        prow=tk.Frame(pathcard,bg="#0c2445"); prow.pack(fill="x",padx=17,pady=(0,13))
+        self.folder=tk.StringVar(value=str(Path.home()/"APK_AI_Projects"))
+        self.folder_entry=tk.Entry(prow,textvariable=self.folder,justify="right",bg="#061a35",fg="white",insertbackground="white",relief="flat"); self.folder_entry.pack(side="right",fill="x",expand=True,ipady=8,padx=(0,9))
+        ttk.Button(prow,text="עיון בתיקיות",style="Dark.TButton",command=self.choose).pack(side="left")
+        actions=tk.Frame(content,bg="#06152c"); actions.pack(fill="x",pady=(2,13))
+        ttk.Button(actions,text="✨  צור אפליקציה עם AI  ▶",style="Green.TButton",command=self.generate).pack(side="right",fill="x",expand=True,padx=(8,0))
+        ttk.Button(actions,text="🗑 נקה",style="Purple.TButton",command=lambda:self.prompt.delete("1.0","end")).pack(side="left",padx=5)
+        ttk.Button(actions,text="⚙ כלי בנייה",style="Dark.TButton",command=self.install_toolchain).pack(side="left",padx=5)
+        ttk.Button(actions,text="בנה APK",style="Blue.TButton",command=self.build).pack(side="left",padx=5)
+        cards=tk.Frame(content,bg="#06152c"); cards.pack(fill="x",pady=(0,12))
+        for title,txt,bg,accent in [("מה תקבל בסיום?","פרויקט Android מלא\nקובץ APK להתקנה\nקוד מקור לעריכה","#211b59","#9d72ff"),("כלי בניית APK","JDK 17\nAndroid SDK\nGradle 8.9","#073d42","#21d4bd"),("טיפים חשובים","תיאור פשוט בעברית\nפרט מסכים וכפתורים\nאין צורך ב-Android Studio","#123f2b","#45df70")]:
+            q=tk.Frame(cards,bg=bg,highlightthickness=1,highlightbackground=accent); q.pack(side="right",fill="both",expand=True,padx=4)
+            tk.Label(q,text=title,bg=bg,fg="white",font=("Arial",13,"bold")).pack(fill="x",padx=12,pady=(12,7))
+            tk.Label(q,text=txt,bg=bg,fg="#e8f1ff",font=("Arial",10),justify="right",anchor="e").pack(fill="x",padx=12,pady=(0,14))
+        status=tk.Frame(content,bg="#092b43",highlightthickness=1,highlightbackground="#147d8d"); status.pack(fill="x",pady=(0,10))
+        tk.Label(status,text="●  סטטוס מערכת",bg="#092b43",fg="#37e2ad",font=("Arial",11,"bold")).pack(side="right",padx=13,pady=11)
+        self.status=tk.StringVar(value="בודק רכיבי בנייה..."); tk.Label(status,textvariable=self.status,bg="#092b43",fg="white",anchor="e").pack(side="right",fill="x",expand=True,pady=11)
+        logcard=tk.Frame(content,bg="#0c2445",highlightthickness=1,highlightbackground="#24558b"); logcard.pack(fill="both",expand=True,pady=(0,12))
+        tk.Label(logcard,text="יומן פעילות והתקדמות",bg="#0c2445",fg="white",font=("Arial",12,"bold"),anchor="e").pack(fill="x",padx=14,pady=(10,6))
+        self.log=tk.Text(logcard,wrap="word",state="disabled",height=8,bg="#061a35",fg="#cfe0f5",relief="flat",padx=10,pady=8,font=("Consolas",9)); self.log.pack(fill="both",expand=True,padx=12,pady=(0,12))
+        tk.Label(page,text="♥  APK AI Studio  •  נבנה במיוחד עבורך",bg="#041329",fg="#a9c7ec",font=("Arial",10)).pack(fill="x",padx=14,pady=(0,14))
+        self.project=None; self.root.after(200,self.check_toolchain); self.write("ברוך הבא ל־APK AI Studio. בפעם הראשונה יש להתקין את כלי הבנייה.")
+    def _draw_hero(self,cv,w,h):
+        cv.delete("all"); cv.create_rectangle(0,0,w,h,fill="#061a39",outline="")
+        for i,col in enumerate(["#063b83","#0758b0","#0878d8"]): cv.create_arc(-100+i*20,10+i*15,510+i*30,260-i*8,start=195,extent=145,style="arc",outline=col,width=3)
+        x,y=140,128
+        cv.create_oval(x-55,y-70,x+55,y+40,fill="#8be52d",outline="#b8ff62",width=3); cv.create_rectangle(x-55,y-20,x+55,y+40,fill="#8be52d",outline="")
+        cv.create_line(x-30,y-65,x-48,y-100,fill="#8be52d",width=8); cv.create_line(x+30,y-65,x+48,y-100,fill="#8be52d",width=8)
+        cv.create_oval(x-30,y-38,x-16,y-24,fill="#062b35",outline=""); cv.create_oval(x+16,y-38,x+30,y-24,fill="#062b35",outline="")
+        cv.create_rectangle(180,132,340,222,fill="#09294e",outline="#18bde9",width=4); cv.create_text(260,176,text="‹ / ›",fill="#d8f4ff",font=("Arial",36,"bold"))
+        tx=max(380,int(w*.40)); cv.create_text(tx,78,text="APK AI Studio",fill="white",font=("Arial",44,"bold"),anchor="w")
+        cv.create_text(tx,140,text="בונים אפליקציות Android בעזרת AI",fill="#ffc928",font=("Arial",22,"bold"),anchor="w")
+        cv.create_text(tx,185,text="תיאור פשוט בעברית  •  קוד מקצועי  •  APK מוכן להתקנה",fill="#e2efff",font=("Arial",13),anchor="w")
+    def choose(self):
+        p=filedialog.askdirectory()
+        if p:self.folder.set(p)
     def write(self, msg):
         def add():
             self.log.configure(state="normal"); self.log.insert("end", msg + "\n"); self.log.see("end"); self.log.configure(state="disabled")
