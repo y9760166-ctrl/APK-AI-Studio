@@ -32,67 +32,85 @@ class App:
     def __init__(self, root):
         self.root=root
         root.overrideredirect(True)
-        root.geometry("1536x1024")
-        root.minsize(1050,700)
+        root.geometry("1280x850")
+        root.minsize(900,620)
         self.project=None
         self.key=tk.StringVar()
         self.folder=tk.StringVar(value=str(Path.home()/"APK_AI_Projects"))
         self.status=tk.StringVar(value="מוכן להתחלה! בואו ליצור את האפליקציה הראשונה שלך...")
         self.bg_original=Image.open(self.asset_path("main_screen.png")).convert("RGB")
-        self.bg_photo=None
-        self.canvas=tk.Canvas(root,highlightthickness=0,bd=0,bg="#06152c")
-        self.canvas.pack(fill="both",expand=True)
-        self.bg_item=self.canvas.create_image(0,0,anchor="nw")
-        self.canvas.bind("<Configure>",self._resize_background)
+        self.DESIGN_W,self.DESIGN_H=self.bg_original.size
+        # Keep the source artwork at its exact pixel dimensions. The viewport scrolls;
+        # the artwork is never stretched, cropped, or resampled.
+        self.bg_photo=ImageTk.PhotoImage(self.bg_original)
+        self.viewport=tk.Frame(root,bg="#06152c")
+        self.viewport.pack(fill="both",expand=True)
+        self.canvas=tk.Canvas(self.viewport,bg="#06152c",highlightthickness=0,bd=0)
+        self.vbar=ttk.Scrollbar(self.viewport,orient="vertical",command=self.canvas.yview)
+        self.hbar=ttk.Scrollbar(self.viewport,orient="horizontal",command=self.canvas.xview)
+        self.canvas.configure(yscrollcommand=self.vbar.set,xscrollcommand=self.hbar.set)
+        self.vbar.pack(side="right",fill="y")
+        self.hbar.pack(side="bottom",fill="x")
+        self.canvas.pack(side="left",fill="both",expand=True)
+        self.surface=tk.Frame(self.canvas,width=self.DESIGN_W,height=self.DESIGN_H,bg="#06152c")
+        self.surface.pack_propagate(False)
+        self.canvas_window=self.canvas.create_window((0,0),window=self.surface,anchor="nw",
+                                                      width=self.DESIGN_W,height=self.DESIGN_H)
+        self.bg_label=tk.Label(self.surface,image=self.bg_photo,bd=0,highlightthickness=0)
+        self.bg_label.place(x=0,y=0,width=self.DESIGN_W,height=self.DESIGN_H)
+        self.canvas.configure(scrollregion=(0,0,self.DESIGN_W,self.DESIGN_H))
+        self.surface.bind("<Configure>",lambda e:self.canvas.configure(scrollregion=(0,0,self.DESIGN_W,self.DESIGN_H)))
+        # Wheel scrolling works even when the pointer is over an entry or button.
+        self.root.bind_all("<MouseWheel>",self._wheel_scroll)
+        self.root.bind_all("<Shift-MouseWheel>",self._wheel_horizontal)
+        self.root.bind_all("<Button-4>",lambda e:self.canvas.yview_scroll(-3,"units"))
+        self.root.bind_all("<Button-5>",lambda e:self.canvas.yview_scroll(3,"units"))
+        # Drag the faux title bar in the supplied image to move the frameless window.
         self._drag_data=(0,0)
-        self.canvas.tag_bind("dragbar","<ButtonPress-1>",self._drag_start)
-        self.canvas.tag_bind("dragbar","<B1-Motion>",self._drag_move)
-        # Custom title-bar controls, placed over the controls drawn in the supplied artwork.
-        self._overlay_button(0.854,0.006,0.045,0.045,"—",self._minimize,"#071a35")
-        self._overlay_button(0.914,0.006,0.045,0.045,"□",self._toggle_maximize,"#071a35")
-        self._overlay_button(0.964,0.006,0.032,0.045,"×",root.destroy,"#071a35")
-        # Main prompt field overlays the exact textarea in the artwork.
-        self.prompt=tk.Text(root,wrap="word",font=("Arial",13),bg="#061a35",fg="#f2f7ff",
+        self.bg_label.bind("<ButtonPress-1>",self._drag_start)
+        self.bg_label.bind("<B1-Motion>",self._drag_move)
+        # Controls positioned in exact source-image pixel coordinates.
+        self._overlay_button(1312,5,68,44,"—",self._minimize,"#071a35")
+        self._overlay_button(1400,5,68,44,"□",self._toggle_maximize,"#071a35")
+        self._overlay_button(1478,5,50,44,"×",root.destroy,"#071a35")
+        self.prompt=tk.Text(self.surface,wrap="word",font=("Arial",13),bg="#061a35",fg="#f2f7ff",
                             insertbackground="white",relief="flat",bd=0,padx=12,pady=8)
         self.prompt.insert("1.0","בנה אפליקציה פשוטה לניהול משימות עם הוספה, סימון כהושלם ומחיקה.")
         self.prompt.tag_configure("rtl",justify="right"); self.prompt.tag_add("rtl","1.0","end")
-        self.prompt.place(relx=.188, rely=.430, relwidth=.784, relheight=.125)
-        # The three original artwork buttons are live controls.
-        self._overlay_button(.188,.588,.132,.076,"🗑  נקה",lambda:self.prompt.delete("1.0","end"),"#7735d8")
-        self._overlay_button(.333,.588,.148,.076,"▣  דוגמה",self._set_example,"#0878e8")
-        self._overlay_button(.493,.583,.479,.085,"✨  צור אפליקציה עם AI   ▶",self.generate,"#21b52e",font=("Arial",18,"bold"))
-        # Navigation labels/buttons are aligned over the left rail in the reference image.
-        self._overlay_button(.014,.438,.151,.066,"🤖  התקנת כלי בנייה",self.install_toolchain,"#081d3b",fg="#c78cff")
-        self._overlay_button(.014,.545,.151,.066,"⚙  הגדרות",self.open_settings,"#081d3b",fg="#ffd02e")
-        self._overlay_button(.014,.646,.151,.066,"ⓘ  עזרה",self.show_help,"#081d3b",fg="#43d86b")
-        self._overlay_button(.014,.735,.151,.066,"↪  יציאה",root.destroy,"#081d3b",fg="#ff5968")
-        self._overlay_button(.795,.835,.172,.055,"בנה APK",self.build,"#0878e8",font=("Arial",11,"bold"))
-        # Status line sits on the original footer. Activity log remains available in a separate window.
-        self.status_label=tk.Label(root,textvariable=self.status,bg="#041329",fg="#43df43",
+        self.prompt.place(x=289,y=440,width=1204,height=130)
+        self._overlay_button(289,601,202,77,"🗑  נקה",lambda:self.prompt.delete("1.0","end"),"#7735d8")
+        self._overlay_button(512,601,226,77,"▣  דוגמה",self._set_example,"#0878e8")
+        self._overlay_button(758,596,734,87,"✨  צור אפליקציה עם AI   ▶",self.generate,"#21b52e",font=("Arial",18,"bold"))
+        self._overlay_button(21,449,230,68,"🤖  התקנת כלי בנייה",self.install_toolchain,"#081d3b",fg="#c78cff")
+        self._overlay_button(21,558,230,68,"⚙  הגדרות",self.open_settings,"#081d3b",fg="#ffd02e")
+        self._overlay_button(21,662,230,68,"ⓘ  עזרה",self.show_help,"#081d3b",fg="#43d86b")
+        self._overlay_button(21,753,230,68,"↪  יציאה",root.destroy,"#081d3b",fg="#ff5968")
+        self._overlay_button(1221,855,265,56,"בנה APK",self.build,"#0878e8",font=("Arial",11,"bold"))
+        self.status_label=tk.Label(self.surface,textvariable=self.status,bg="#041329",fg="#43df43",
                                    font=("Arial",11,"bold"),anchor="e",bd=0)
-        self.status_label.place(relx=.045,rely=.946,relwidth=.66,relheight=.045)
+        self.status_label.place(x=70,y=968,width=1000,height=45)
         self.log_window=None
-        self.log=tk.Text(root,wrap="word",state="disabled",height=10,bg="#061a35",fg="#d9e9ff")
+        self.log=tk.Text(self.root,wrap="word",state="disabled",height=10,bg="#061a35",fg="#d9e9ff")
         self.root.after(200,self.check_toolchain)
-        self.write("ברוך הבא ל־APK AI Studio. הממשק משתמש בתמונת העיצוב המקורית.")
+        self.write("ברוך הבא ל־APK AI Studio. תמונת המקור מוצגת בפיקסלים המקוריים; אפשר לגלול בעזרת גלגלת העכבר או פסי הגלילה.")
 
     def asset_path(self,name):
         base=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parent))
         return base/name
 
-    def _resize_background(self,event):
-        if event.width<2 or event.height<2:return
-        img=self.bg_original.resize((event.width,event.height),Image.Resampling.LANCZOS)
-        self.bg_photo=ImageTk.PhotoImage(img)
-        self.canvas.itemconfigure(self.bg_item,image=self.bg_photo)
-        self.canvas.coords(self.bg_item,0,0)
-
-    def _overlay_button(self,rx,ry,rw,rh,text,command,bg,fg="white",font=("Arial",12,"bold")):
-        b=tk.Button(self.root,text=text,command=command,bg=bg,fg=fg,activebackground=bg,
+    def _overlay_button(self,x,y,w,h,text,command,bg,fg="white",font=("Arial",12,"bold")):
+        b=tk.Button(self.surface,text=text,command=command,bg=bg,fg=fg,activebackground=bg,
                     activeforeground="white",relief="flat",bd=0,font=font,cursor="hand2")
-        b.place(relx=rx,rely=ry,relwidth=rw,relheight=rh)
+        b.place(x=x,y=y,width=w,height=h)
         return b
 
+    def _wheel_scroll(self,event):
+        if getattr(event,"delta",0):
+            self.canvas.yview_scroll(int(-event.delta/120) if abs(event.delta)>=120 else (-1 if event.delta>0 else 1),"units")
+        return "break"
+    def _wheel_horizontal(self,event):
+        if getattr(event,"delta",0): self.canvas.xview_scroll(int(-event.delta/120),"units")
+        return "break"
     def _drag_start(self,event):
         self._drag_data=(event.x_root-self.root.winfo_x(),event.y_root-self.root.winfo_y())
     def _drag_move(self,event):
@@ -102,7 +120,7 @@ class App:
         self.root.after(300,lambda:self.root.overrideredirect(True))
     def _toggle_maximize(self):
         if getattr(self,"_maximized",False):
-            self.root.geometry("1536x1024"); self._maximized=False
+            self.root.geometry("1280x850"); self._maximized=False
         else:
             self.root.state("zoomed"); self._maximized=True
     def _set_example(self):
